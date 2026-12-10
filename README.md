@@ -29,3 +29,4 @@ Output is `zone_alerts.csv`, with at least one row for each of the 30 roster zon
 ## Docs
 
 - [NWS API notes](NWS_API_NOTES.md): endpoint, headers, pagination, area codes, fields, time rules, retry rule, and open questions.
+- [Puller prompt](PROMPT.md): the exact prompts that produced `puller.py` and `zone_code_lookup.csv`, and how to re-run them.
