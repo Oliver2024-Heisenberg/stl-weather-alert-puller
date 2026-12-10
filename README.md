@@ -28,10 +28,10 @@ Output is `zone_alerts.csv`, with at least one row for each of the 30 roster zon
 
 ## HOLD / GO rules
 
-1. Matching: an alert covers a zone if its SAME code matches the zone's county FIPS (with a leading 0), or its UGC matches the zone's county code or forecast-zone code (roster or zone_code_lookup.csv). Never use areaDesc. Only status Actual counts; an Update replaces the older version of the same alert; a Cancel removes it.
-2. Time: convert every time to UTC before comparing. "Now" is the snapshot's updated time. An alert is active if it has started (onset, else effective) and has not ended.
+1. Matching: an alert covers a zone if, checked in this order: (a) its SAME code matches the zone's county FIPS (with a leading 0); (b) its UGC matches the zone's county code; or (c) its UGC matches the zone's forecast-zone code from zone_code_lookup.csv only (never the roster's forecast-zone code). Never use areaDesc. Only status Actual counts; an Update replaces the older version of the same alert; a Cancel removes it. If an alert has a UGC code that matches none of our zones, list it in the run summary so it can be checked.
+2. Time: convert every time to UTC before comparing. "Now" is the snapshot's updated time, or captured_at for the recorded capture (which has no updated field). An alert is active if it has started (onset, else effective) and has not ended.
 3. Which alerts hold: HOLD for Tornado Warning, Severe Thunderstorm Warning, Flash Flood Warning, Extreme Wind Warning, High Wind Warning, Ice Storm Warning, Blizzard Warning. GO with a caution flag for Tornado Watch, Severe Thunderstorm Watch, Wind Advisory, Flood Advisory, Special Weather Statement. Ignore Hazardous Weather Outlook. Any other event type: HOLD for review.
-4. Hold end: use ends; if ends is null, use expires as a re-check time, and the zone stays HOLD until a fresh pull shows the alert is gone; if both are null, HOLD for review.
+4. Hold end: use ends; if ends is null, use the VTEC end (ignore an all-zero end); if neither exists, use expires as a re-check time, and the zone stays HOLD until a fresh pull shows the alert is gone; if both are null, HOLD for review.
 5. Several holding alerts: the zone holds until the latest end among them. Watches and advisories don't extend a hold; they stay as caution flags.
 6. Output: one row per zone with decision, hold_until_utc, hold_until_type (ends / re-check / review), every triggering alert, caution flags and as_of_utc.
 
