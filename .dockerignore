@@ -1,0 +1,20 @@
+# Keep settings, secrets, data and local state out of the build context.
+.env
+.env.*
+.envrc
+.venv
+venv/
+data/
+.cache/
+.git
+.gitignore
+*.log
+logs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.duckdb
+*.duckdb.wal
+tests/
+zone_alerts.csv
+zone_decisions.csv

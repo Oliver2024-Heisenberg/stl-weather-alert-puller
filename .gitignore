@@ -224,3 +224,8 @@ __marimo__/
 
 # Scenario data (not committed yet)
 data/
+
+# Stage 3: local settings (NWS_USER_AGENT contact) and the job's DuckDB output
+.env
+*.duckdb
+*.duckdb.wal

@@ -58,6 +58,35 @@ Now build the Stage 2 decision step. Follow the "HOLD / GO rules" in README.md e
 6. Add this prompt to PROMPT.md under a "Stage 2: zone decisions" heading, add a short "Zone decisions" section to README.md (how to run it), then commit and push to main. Don't change zone_roster.csv.
 ```
 
+## Stage 3: Docker image
+
+- **Reads:** `puller.py`, `decide.py`, `zone_code_lookup.csv`, the roster mounted at `/data/amazon_stl_delivery_zones.csv` (read-only)
+- **Writes:** `Dockerfile`, `.dockerignore`, `job.py`, `tests/test_job.py`, `.env` (local only, never committed); at run time the table `zone_decisions` in `/data/zone_decisions.duckdb`
+- **Relies on:** the "HOLD / GO rules" and "Board freshness" sections in `README.md`, and the retry rule in §7 of `NWS_API_NOTES.md`
+- **How to re-run:** paste the prompt below into Claude Code in this repo. Claude can't write your address into `.env`; create it yourself (see the README's "Docker job" section). Then check the result with:
+
+  ```bash
+  python -m unittest discover -s tests -v
+  docker build -t last-mile/nws-tornado-hold-go .
+  docker run --rm --env-file .env -v "$PWD/data:/data" \
+    -v "$PWD/data/amazon_stl_delivery_zones.csv:/data/amazon_stl_delivery_zones.csv:ro" \
+    last-mile/nws-tornado-hold-go
+  ```
+
+  The expected result is 30 rows in `zone_decisions` after every run. Re-running the prompt also commits and pushes to main.
+
+```text
+Stage 3, part 1: pack the job into a Docker image. We're in a GitHub Codespace (Linux, Docker available). data/ is gitignored and must stay out of git.
+
+1. Create a Dockerfile on a slim Python 3.12 base that works on arm64 and amd64, plus a .dockerignore that excludes .env, .venv, data/, .cache/, .git and logs. Image name: last-mile/nws-tornado-hold-go. No settings or keys inside the image. Add .env to .gitignore too.
+2. One entry point (e.g. job.py) that does a live pull with puller.py's logic, then decide.py's logic, and writes the table zone_decisions (30 rows, one per zone_id) into /data/zone_decisions.duckdb, adding a refreshed_at column (UTC).
+3. Settings from environment variables only. NWS_USER_AGENT is required: exit with an error if it's missing, and use it as the User-Agent header (keep NWS_CONTACT working for the old scripts). Roster path default /data/amazon_stl_delivery_zones.csv, mounted read-only; never write to it. Ask me for my contact email, and put NWS_USER_AGENT="(last-mile-data-eng, <my email>)" in a .env file that is never committed.
+4. Safe writes: build the new 30 rows first, then replace the table inside one transaction. Running twice gives exactly 30 rows, no duplicates. On an incomplete pull (timeout, HTTP error, cut-off response, missing pages) exit non-zero and leave the previous table and its refreshed_at untouched.
+5. Logs to stdout, all times stored in UTC. Never print the contact part of NWS_USER_AGENT.
+6. Add to README a "Board freshness" rule in my words: dispatchers see an out-of-date warning as soon as refreshed_at is more than 60 minutes old (one missed hourly pull); after two missed pulls (over 120 minutes) no zone is treated as GO from that data.
+7. Build the image, run it twice with data/ mounted at /data (roster read-only) and check zone_decisions has 30 rows both times. Then run it with an unreachable API URL and check the exit code is non-zero and the table and refreshed_at are unchanged. Add tests where possible. Add this prompt to PROMPT.md under "Stage 3: Docker image". Show me the results, then commit and push to main.
+```
+
 ## Appendix: prompt that created zone_code_lookup.csv
 
 > **Warning:** re-running this prompt rewrites section 4 of `NWS_API_NOTES.md` (and commits and pushes to main).

@@ -145,14 +145,19 @@ def get_page(session: requests.Session, url: str, params: dict | None) -> dict:
         retry_after = None
         try:
             resp = session.get(url, params=params, timeout=TIMEOUT)
-        except (requests.Timeout, requests.ConnectionError) as exc:
+        except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError,
+                requests.exceptions.ContentDecodingError) as exc:
+            # ChunkedEncodingError / ContentDecodingError: the body was cut off mid-transfer.
             problem = f"{type(exc).__name__}: {exc}"
         else:
             if resp.status_code == 200:
                 try:
-                    return resp.json()
+                    body = resp.json()
                 except ValueError as exc:
-                    raise PullFailed(f"{resp.url}: invalid JSON ({exc})") from exc
+                    raise PullFailed(f"{resp.url}: invalid or cut-off JSON ({exc})") from exc
+                if not isinstance(body, dict) or not isinstance(body.get("features"), list):
+                    raise PullFailed(f"{resp.url}: response is not a FeatureCollection with a features list")
+                return body
             if resp.status_code not in RETRY_STATUSES:
                 # 400/403/404 and anything else not on the retry list: fail fast.
                 raise PullFailed(f"{resp.url}: HTTP {resp.status_code} (not retried): {resp.text[:300]}")
@@ -171,17 +176,22 @@ def get_page(session: requests.Session, url: str, params: dict | None) -> dict:
     raise AssertionError("unreachable")
 
 
-def fetch_live(codes: list[str], contact: str | None, session: requests.Session | None = None) -> tuple[list[dict], datetime]:
-    """Every page of /alerts/active for our codes. Any page failing fails the pull."""
+def fetch_live(codes: list[str], contact: str | None, session: requests.Session | None = None, *,
+               user_agent_header: str | None = None, api_url: str = API_URL) -> tuple[list[dict], datetime]:
+    """Every page of /alerts/active for our codes. Any page failing fails the pull.
+
+    user_agent_header, if given, is sent as-is (job.py's NWS_USER_AGENT); otherwise
+    the header is built from contact (puller.py's --contact / NWS_CONTACT).
+    """
     session = session or requests.Session()
-    session.headers.update({"User-Agent": user_agent(contact), "Accept": "application/geo+json"})
+    session.headers.update({"User-Agent": user_agent_header or user_agent(contact), "Accept": "application/geo+json"})
     fetched_at = datetime.now(timezone.utc)
-    url: str | None = API_URL
+    url: str | None = api_url
     params: dict | None = {"zone": ",".join(codes)}
     features: list[dict] = []
     for _ in range(MAX_PAGES):
         body = get_page(session, url, params)
-        features.extend(body.get("features") or [])
+        features.extend(body["features"])
         url = (body.get("pagination") or {}).get("next")
         params = None  # next already carries the full query
         if not url:

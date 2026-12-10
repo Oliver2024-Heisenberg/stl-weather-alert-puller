@@ -46,7 +46,7 @@ Stage 2 applies the HOLD / GO rules above, using DuckDB, and writes `zone_decisi
 # Any other alerts file, e.g. the recorded capture ("now" = its captured_at)
 .venv\Scripts\python.exe decide.py --alerts data/nws_alerts_capture.json
 
-# Tests
+# Tests (decide.py and job.py)
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
@@ -55,6 +55,40 @@ The summary prints:
 - each HOLD zone with its end time;
 - ignored alerts with the reason;
 - UGC codes that match none of our zones, for alerts that matched at least one of them.
+
+## Docker job (Stage 3)
+
+`job.py` is the hourly job inside the image `last-mile/nws-tornado-hold-go`. Each run does a live pull (puller.py's logic), then the HOLD / GO decision (decide.py's logic), and writes the table `zone_decisions` (30 rows, one per `zone_id`, plus `refreshed_at` in UTC) into `/data/zone_decisions.duckdb`.
+
+```bash
+# One-time: your settings, never committed and never in the image
+echo 'NWS_USER_AGENT="(last-mile-data-eng, team-mailbox@example.com)"' > .env
+
+docker build -t last-mile/nws-tornado-hold-go .
+docker run --rm --env-file .env \
+  -v "$PWD/data:/data" \
+  -v "$PWD/data/amazon_stl_delivery_zones.csv:/data/amazon_stl_delivery_zones.csv:ro" \
+  last-mile/nws-tornado-hold-go
+```
+
+Settings are environment variables only:
+
+| Variable | Default | |
+|---|---|---|
+| `NWS_USER_AGENT` | none: the job exits with an error if missing | Sent as the User-Agent header. Logs show only the part before the comma. |
+| `ROSTER_PATH` | `/data/amazon_stl_delivery_zones.csv` | Mount it read-only. The job never writes to it. |
+| `DB_PATH` | `/data/zone_decisions.duckdb` | |
+| `LOOKUP_PATH` | `/app/zone_code_lookup.csv` (in the image) | |
+| `NWS_API_URL` | `https://api.weather.gov/alerts/active` | |
+
+- **Safe writes:** the 30 new rows are built and checked first, then the table is replaced inside one transaction. Running twice still gives exactly 30 rows.
+- **Failed pull:** on a timeout, HTTP error, cut-off response or missing page (after the retry rule), the job exits non-zero and leaves the previous table and its `refreshed_at` as they were. Exit codes: 1 bad settings or input, 2 pull failed, 3 decide/write failed.
+- **Logs:** stdout, with UTC times. The container runs as uid 10001, so `data/` must be writable by it (or add `--user "$(id -u):$(id -g)"`).
+- `puller.py` still reads `NWS_CONTACT` / `--contact`.
+
+## Board freshness
+
+Dispatchers see an out-of-date warning as soon as `refreshed_at` is more than 60 minutes old (one missed hourly pull). After two missed pulls (over 120 minutes), no zone is treated as GO from that data.
 
 ## Docs
 
