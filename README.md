@@ -35,6 +35,27 @@ Output is `zone_alerts.csv`, with at least one row for each of the 30 roster zon
 5. Several holding alerts: the zone holds until the latest end among them. Watches and advisories don't extend a hold; they stay as caution flags.
 6. Output: one row per zone with decision, hold_until_utc, hold_until_type (ends / re-check / review), every triggering alert, caution flags and as_of_utc.
 
+## Zone decisions
+
+Stage 2 applies the HOLD / GO rules above, using DuckDB, and writes `zone_decisions.csv` with one row per zone (30 rows).
+
+```powershell
+# Default input: data/nws_alerts_snapshot_2026-11-30.json ("now" = its updated time)
+.venv\Scripts\python.exe decide.py
+
+# Any other alerts file, e.g. the recorded capture ("now" = its captured_at)
+.venv\Scripts\python.exe decide.py --alerts data/nws_alerts_capture.json
+
+# Tests
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The summary prints:
+- the HOLD and GO counts;
+- each HOLD zone with its end time;
+- ignored alerts with the reason;
+- UGC codes that match none of our zones, for alerts that matched at least one of them.
+
 ## Docs
 
 - [NWS API notes](NWS_API_NOTES.md): endpoint, headers, pagination, area codes, fields, time rules, retry rule, and open questions.

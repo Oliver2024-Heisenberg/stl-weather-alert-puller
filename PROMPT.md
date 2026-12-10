@@ -31,6 +31,33 @@ Extra rules:
 5. On a live failure, exit with code 2. Save the last good live pull to .cache/last_good_live_pull.json (gitignored), and use it for the stale rows. A broken capture file fails the run with exit code 1 and doesn't touch that cache.
 ```
 
+## Stage 2: zone decisions
+
+- **Reads:** `data/zone_roster.csv`, `zone_code_lookup.csv`, and an alerts file given with `--alerts` (default `data/nws_alerts_snapshot_2026-11-30.json`)
+- **Writes:** `zone_decisions.csv`
+- **Relies on:** the "HOLD / GO rules" in `README.md`, and the time rules in §6 of `NWS_API_NOTES.md`
+- **How to re-run:** paste the prompt below into Claude Code in this repo. Then check the result with:
+
+  ```powershell
+  .venv\Scripts\python.exe decide.py
+  .venv\Scripts\python.exe -m unittest discover -s tests -v
+  ```
+
+  The expected result is 19 HOLD and 11 GO. Re-running the prompt also commits and pushes to main.
+
+```text
+No, don't change puller.py. Put the unmatched-UGC list in the new decision step instead, and only for alerts that also matched at least one of our zones.
+
+Now build the Stage 2 decision step. Follow the "HOLD / GO rules" in README.md exactly, and use NWS_API_NOTES.md for the time rules.
+
+1. Create decide.py using DuckDB (add duckdb to requirements.txt and install it into .venv). Inputs: data/zone_roster.csv, zone_code_lookup.csv, and an alerts file given with --alerts (default data/nws_alerts_snapshot_2026-11-30.json). "Now" = the file's updated time, or captured_at if there is no updated.
+2. Write zone_decisions.csv with exactly 30 rows, one per zone, with these columns: zone_id, zone_name, county, decision (HOLD / GO), hold_until_utc, hold_until_type (ends / vtec / re-check / review), holding_alerts (event + id + end, separated by "; "), caution_flags, as_of_utc. All times in UTC with a Z.
+3. Print a summary: HOLD and GO counts, each HOLD zone with its end time, ignored alerts with the reason (outside our area, Outlook, expired, not Actual), and the unmatched UGC codes described above.
+4. Add tests for: overlapping warnings (latest end wins), ends null -> expires re-check, both null -> review, an unknown event type -> HOLD for review, an Update replacing an older alert, a Cancel removing one, and an out-of-area county being ignored.
+5. Run it on the snapshot and check it against my expected result: 19 HOLD (St. Louis County zones until 21:30Z, St. Charles until 21:45Z, Jefferson re-check at 22:00Z, Madison until 22:15Z) and 11 GO with caution flags (watch, wind advisory, special weather statement, flood advisory). The Pike/Jersey warning must be ignored. If anything differs, stop and tell me which zone and why before changing anything.
+6. Add this prompt to PROMPT.md under a "Stage 2: zone decisions" heading, add a short "Zone decisions" section to README.md (how to run it), then commit and push to main. Don't change zone_roster.csv.
+```
+
 ## Appendix: prompt that created zone_code_lookup.csv
 
 > **Warning:** re-running this prompt rewrites section 4 of `NWS_API_NOTES.md` (and commits and pushes to main).
