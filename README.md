@@ -46,7 +46,7 @@ Stage 2 applies the HOLD / GO rules above, using DuckDB, and writes `zone_decisi
 # Any other alerts file, e.g. the recorded capture ("now" = its captured_at)
 .venv\Scripts\python.exe decide.py --alerts data/nws_alerts_capture.json
 
-# Tests (decide.py and job.py)
+# Tests (decide.py, job.py and board.py)
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
@@ -58,7 +58,7 @@ The summary prints:
 
 ## Docker job (Stage 3)
 
-`job.py` is the hourly job inside the image `last-mile/nws-tornado-hold-go`. Each run does a live pull (puller.py's logic), then the HOLD / GO decision (decide.py's logic), and writes the table `zone_decisions` (30 rows, one per `zone_id`, plus `refreshed_at` in UTC) into `/data/zone_decisions.duckdb`.
+`job.py` is the hourly job inside the image `last-mile/nws-tornado-hold-go`. Each run does a live pull (puller.py's logic), then the HOLD / GO decision (decide.py's logic), and writes the table `zone_decisions` (30 rows, one per `zone_id`, plus `refreshed_at` in UTC) into `/data/zone_decisions.duckdb`. Then it rebuilds the dispatch board (see "Dispatch board" below).
 
 ```bash
 # One-time: your settings, never committed and never in the image
@@ -69,6 +69,7 @@ docker run --rm --env-file .env \
   -v "$PWD/data:/data" \
   -v "$PWD/data/amazon_stl_delivery_zones.csv:/data/amazon_stl_delivery_zones.csv:ro" \
   last-mile/nws-tornado-hold-go
+# -> the board is data/board/index.html; add -v "$PWD/board:/data/board" to write board/index.html instead
 ```
 
 Settings are environment variables only:
@@ -80,15 +81,17 @@ Settings are environment variables only:
 | `DB_PATH` | `/data/zone_decisions.duckdb` | |
 | `LOOKUP_PATH` | `/app/zone_code_lookup.csv` (in the image) | |
 | `NWS_API_URL` | `https://api.weather.gov/alerts/active` | |
+| `BOARD_PATH` | `/data/board/index.html` | The dispatch board page. |
+| `ALERTS_FILE` | none | Replay a saved alerts file instead of the live pull (see "Dispatch board"). Never set it for the hourly job. |
 
 - **Safe writes:** the 30 new rows are built and checked first, then the table is replaced inside one transaction. Running twice still gives exactly 30 rows.
-- **Failed pull:** on a timeout, HTTP error, cut-off response or missing page (after the retry rule), the job exits non-zero and leaves the previous table and its `refreshed_at` as they were. Exit codes: 1 bad settings or input, 2 pull failed, 3 decide/write failed.
+- **Failed pull:** on a timeout, HTTP error, cut-off response or missing page (after the retry rule), the job exits non-zero and leaves the previous table and its `refreshed_at` as they were. Exit codes: 1 bad settings or input, 2 pull failed, 3 decide/write failed, 4 table written but the board could not be rebuilt.
 - **Logs:** stdout, with UTC times. The container runs as uid 10001, so `data/` must be writable by it (or add `--user "$(id -u):$(id -g)"`).
 - `puller.py` still reads `NWS_CONTACT` / `--contact`.
 
 ## Hourly schedule
 
-The DAG `dags/nws_tornado_hold_go_hourly.py` runs the image every hour on the hour (UTC) with Airflow's DockerOperator: retries 2 (5 minutes apart), 20-minute timeout, one run at a time, no catch-up. It mounts only two files: the roster (read-only) at `/data/amazon_stl_delivery_zones.csv` and the DuckDB file at `/data/zone_decisions.duckdb`. Their host paths come from `NWS_ROSTER_HOST_PATH` and `NWS_DUCKDB_HOST_PATH`, and `NWS_USER_AGENT` comes from the Airflow environment as a private variable, so the UI never shows it. The DuckDB file must already exist: run the image once by hand first (see above).
+The DAG `dags/nws_tornado_hold_go_hourly.py` runs the image every hour on the hour (UTC) with Airflow's DockerOperator: retries 2 (5 minutes apart), 20-minute timeout, one run at a time, no catch-up. It mounts two files and one folder: the roster (read-only) at `/data/amazon_stl_delivery_zones.csv`, the DuckDB file at `/data/zone_decisions.duckdb`, and the board folder at `/data/board`. Their host paths come from `NWS_ROSTER_HOST_PATH`, `NWS_DUCKDB_HOST_PATH` and `NWS_BOARD_HOST_DIR` (local default: the repo's `board/`), and `NWS_USER_AGENT` comes from the Airflow environment as a private variable, so the UI never shows it. The DuckDB file must already exist: run the image once by hand first (see above). The board folder must exist and be writable by uid 10001 (`chmod a+w board` in the Codespace).
 
 Run Airflow locally (Codespace; Airflow 3.4 standalone, Docker socket mounted, `NWS_USER_AGENT` read from `.env`):
 
@@ -118,6 +121,37 @@ docker compose -f docker-compose.airflow.yml down        # stop; Airflow's state
 ## Board freshness
 
 Dispatchers see an out-of-date warning as soon as `refreshed_at` is more than 60 minutes old (one missed hourly pull). After two missed pulls (over 120 minutes), no zone is treated as GO from that data.
+
+## Dispatch board
+
+`board.py` reads `zone_decisions` read-only from the DuckDB file and writes one self-contained page (no external CSS or JS), `board/index.html`. The hourly job rebuilds it after every run, so in Airflow it refreshes every hour. Sample: [`board/sample_2026-12-17.html`](board/sample_2026-12-17.html) (the 17 Dec feed: 21 HOLD, 9 GO).
+
+```bash
+DB_PATH=data/zone_decisions.duckdb .venv/bin/python board.py            # -> board/index.html
+.venv/bin/python board.py --db data/zone_decisions.duckdb --out /tmp/b.html --now 2026-12-17T21:30:00Z
+
+# Rebuild the 17 Dec sample: job.py's decision step on the saved feed (no live pull, no NWS_USER_AGENT needed)
+ALERTS_FILE=data/nws_alerts_snapshot_2026-12-17.json ROSTER_PATH=data/amazon_stl_delivery_zones.csv \
+  LOOKUP_PATH=zone_code_lookup.csv DB_PATH=/tmp/zone_decisions_2026-12-17.duckdb \
+  BOARD_PATH=board/sample_2026-12-17.html .venv/bin/python job.py
+```
+
+| Variable / option | Default | |
+|---|---|---|
+| `DB_PATH` / `--db` | `/data/zone_decisions.duckdb` | Opened read-only. |
+| `BOARD_PATH` / `--out` | `board/index.html` (in the image: `/data/board/index.html`) | Written to a temporary file, then renamed, so nobody sees half a page. |
+| `--now` | the real clock | Fixes the clock, for samples. |
+
+What the page shows:
+- **All 30 zones on one screen.** HOLD zones first, soonest hold end first (holds with no end time, `review`, come last). Then GO zones. Each row has zone_id, name, county, decision, hold until in UTC and America/Chicago, hold type (`ends` / `re-check` / `review`; a VTEC end counts as `ends`), every triggering alert with its end time, and the caution flags. Hover an alert to see its NWS id.
+- **Colours and labels.** HOLD is white text on red, GO is white text on blue, and CHECK is black text on yellow with a dashed border. Each badge also says HOLD, GO or CHECK, so the colour is never the only signal. Red and blue stay easy to tell apart for the common kinds of colour blindness.
+- **Freshness**, following "Board freshness" above:
+  - The header shows `refreshed_at` and the board's age.
+  - Age over 60 minutes: a red banner, "Board out of date: last complete pull at <time>".
+  - Age over 120 minutes: no zone shows GO. GO zones show CHECK, and HOLD zones stay HOLD.
+- **Passed holds stay HOLD.** When a hold's end time has passed, the zone stays HOLD with the label "ended, confirm on next pull". A passed re-check time gets "re-check time passed, confirm on next pull". Only the next pull can move a zone to GO.
+- **Live clock.** The page is right when it's written. A small inline script then updates the age, the banner, CHECK and the "ended" labels every 30 seconds from the viewer's clock, so a board that stops being rebuilt still goes out of date on screen. The decisions themselves change only when the job rebuilds the page. A failed pull also rebuilds the page from the unchanged table. Pages built with `--now`, or by a replay, keep their clock fixed.
+- **Errors.** If the table is missing or doesn't have exactly 30 zones, `board.py` exits with code 1 and leaves the previous page as it was.
 
 ## Docs
 

@@ -230,6 +230,10 @@ data/
 *.duckdb
 *.duckdb.wal
 
+# Stage 4: the live dispatch board is rebuilt every hour; only the dated samples are committed
+board/index.html
+board/.board-*
+
 # Stage 3: the saved Airflow task log is committed on purpose
 !run_logs/
 !run_logs/manual_trigger.log

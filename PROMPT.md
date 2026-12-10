@@ -105,6 +105,45 @@ Stage 3, part 2: schedule the job hourly in Airflow, following the platform conv
 5. Add a "Hourly schedule" section to README (how to start Airflow, trigger, and where the log is) and add this prompt to PROMPT.md under "Stage 3: Airflow schedule". Commit and push to main: the Dockerfile, the DAG, the tests and run_logs/manual_trigger.log must be in the repo.
 ```
 
+## Stage 4: dispatch board
+
+- **Reads:** the table `zone_decisions` (read-only) in the DuckDB file, `data/nws_alerts_snapshot_2026-12-17.json` for the sample
+- **Writes:** `board.py`, `tests/test_board.py`, `board/sample_2026-12-17.html`; changes `job.py` (rebuilds the board, `BOARD_PATH`, `ALERTS_FILE` replay), the DAG (mounts the board folder), `Dockerfile`, `docker-compose.airflow.yml`; at run time `board/index.html` (gitignored)
+- **Relies on:** the "HOLD / GO rules", "Board freshness" and "Dispatch board" sections in `README.md`
+- **How to re-run:** paste the prompt below into Claude Code in this repo, after the Stage 3 prompts. Then check the result with:
+
+  ```bash
+  python -m unittest discover -s tests -v
+  ALERTS_FILE=data/nws_alerts_snapshot_2026-12-17.json ROSTER_PATH=data/amazon_stl_delivery_zones.csv \
+    LOOKUP_PATH=zone_code_lookup.csv DB_PATH=/tmp/zone_decisions_2026-12-17.duckdb \
+    BOARD_PATH=board/sample_2026-12-17.html python job.py
+  ```
+
+  The expected result is 21 HOLD and 9 GO. Re-running the prompt overwrites `board/sample_2026-12-17.html`, and commits and pushes to main.
+
+```text
+Stage 4: build the zone dispatch board. Follow the HOLD / GO and Board freshness rules in README.md.
+
+1. Create board.py that reads zone_decisions read-only from the DuckDB file (path from env var, default /data/zone_decisions.duckdb) and writes one self-contained page, board/index.html (no external CSS/JS).
+2. Show all 30 zones in one screen: HOLD zones first, sorted by soonest hold end; then GO zones. For each zone: zone_id, name, county, decision, hold_until in UTC and America/Chicago, hold type (ends / re-check / review), every triggering alert, caution flags. Big, clear HOLD/GO colours that also work for colour-blind users (use text labels, not colour alone).
+3. Freshness: show refreshed_at and the board's age. If age > 60 minutes, show a red banner "Board out of date: last complete pull at <time>". If age > 120 minutes, show no zone as GO: GO zones become CHECK. If a hold's end time has passed, label it "ended, confirm on next pull" instead of changing it to GO.
+4. Run job.py's decision step against data/NWS Active Alerts Snapshot for 17 December (save it as data/nws_alerts_snapshot_2026-12-17.json; I'll upload it) and build the board from that. Expected: 21 HOLD (St. Louis County Z05–Z12 until 21:45Z ends; St. Charles Z13–Z17 re-check 21:45Z; Jefferson Z18–Z20 until 21:20Z; Madison Z25–Z27 until 21:30Z; St. Clair Z28–Z29 until 21:40Z) and 9 GO (Z01–Z04 and Z30 Tornado Watch flag; Z21–Z22 Flood Advisory; Z24 Special Weather Statement; Z23 no alerts). Crawford MO and the Kansas alerts are ignored. If anything differs, stop and tell me which zone and why.
+5. Tests: the 21/9 result on the 17 Dec feed, the 60-minute banner, the 120-minute CHECK rule, and an ended hold not flipping to GO.
+6. Make job.py rebuild the board after each successful run, so the Airflow job refreshes it hourly. Save a screenshot or copy of the 17 Dec board as board/sample_2026-12-17.html.
+7. Add a "Dispatch board" section to README, add this prompt to PROMPT.md under "Stage 4: dispatch board", then commit and push to main. Don't commit data/ or .env.
+```
+
+## Extra rules decided while building Stage 4 (include these when re-running)
+
+```text
+Extra rules:
+1. The page also carries a small inline script that updates the age, banner, CHECK and "ended" labels every 30 s from the viewer's clock, so a board that stops being rebuilt still goes out of date on screen. Pages built with --now (samples) keep a fixed clock.
+2. A passed re-check time is labelled "re-check time passed, confirm on next pull" (the alert may not have ended); a passed ends/VTEC time is "ended, confirm on next pull". Both stay HOLD. HOLD zones with no end time (review) sort last among HOLDs.
+3. job.py also rebuilds the board after a failed pull or write, from the unchanged table, so its age and banner keep moving. If the table was written but the board fails, exit code 4.
+4. job.py gets ALERTS_FILE to replay a saved alerts file instead of the live pull (no NWS_USER_AGENT needed); refreshed_at and the board's clock are the file's time. This is how the 17 Dec sample is built.
+5. The DAG mounts a board folder at /data/board (host path from NWS_BOARD_HOST_DIR; local default the repo's board/, which must be writable by uid 10001). board/index.html is gitignored; only dated samples are committed.
+```
+
 ## Appendix: prompt that created zone_code_lookup.csv
 
 > **Warning:** re-running this prompt rewrites section 4 of `NWS_API_NOTES.md` (and commits and pushes to main).

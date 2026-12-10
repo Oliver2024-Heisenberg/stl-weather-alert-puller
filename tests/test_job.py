@@ -135,6 +135,7 @@ class JobTest(unittest.TestCase):
         os.chmod(self.roster, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)  # read-only, like the :ro mount
         self.roster_bytes = self.roster.read_bytes()
         self.db = self.dir / "zone_decisions.duckdb"
+        self.board = self.dir / "board" / "index.html"
         FakeNWS.mode = "ok"
         ends = datetime.now(timezone.utc) + timedelta(hours=1)
         far = tornado_warning(ends)  # page 2: outside our area, so pagination is followed but nothing matches
@@ -155,7 +156,8 @@ class JobTest(unittest.TestCase):
 
     def env(self, **extra):
         return {"NWS_USER_AGENT": UA, "ROSTER_PATH": str(self.roster), "DB_PATH": str(self.db),
-                "LOOKUP_PATH": str(LOOKUP), "NWS_API_URL": self.api_url, **extra}
+                "LOOKUP_PATH": str(LOOKUP), "NWS_API_URL": self.api_url, "BOARD_PATH": str(self.board),
+                **extra}
 
     def run_job(self, env):
         out = io.StringIO()
@@ -288,6 +290,53 @@ class JobTest(unittest.TestCase):
     def test_db_path_cannot_be_roster(self):
         code, _ = self.run_job(self.env(DB_PATH=str(self.roster)))
         self.assertEqual(code, job.EXIT_CONFIG)
+
+    # ------------------------------------------------------------ dispatch board (Stage 4)
+
+    def test_successful_run_rebuilds_board(self):
+        code, out = self.run_job(self.env())
+        self.assertEqual(code, 0, out)
+        page = self.board.read_text(encoding="utf-8")
+        self.assertIn('data-clock="live"', page)
+        self.assertEqual(page.count('<span class="badge">HOLD</span>'), 8)  # St. Louis County
+        self.assertEqual(page.count('<span class="badge">GO</span>'), 22)
+        self.assertIn("board", out)
+        self.assertNotIn(CONTACT, page)
+
+    def test_failed_pull_rebuilds_board_from_unchanged_table(self):
+        self.assertEqual(self.run_job(self.env())[0], 0)
+        before = self.table()
+        self.board.unlink()
+        FakeNWS.mode = "http500"
+        code, _ = self.run_job(self.env())
+        self.assertEqual(code, job.EXIT_PULL)
+        self.assertEqual(self.table(), before)
+        self.assertTrue(self.board.exists(), "board rebuilt from the previous table, so its age keeps moving")
+
+    def test_board_failure_after_write_exits_4(self):
+        self.board.mkdir(parents=True)  # BOARD_PATH is a folder: the page can't be written
+        code, out = self.run_job(self.env())
+        self.assertEqual(code, job.EXIT_BOARD, out)
+        self.assertEqual(len(self.table()), 30, "the table is still written")
+
+    def test_board_path_cannot_be_db_or_roster(self):
+        for bad in (self.db, self.roster):
+            code, _ = self.run_job(self.env(BOARD_PATH=str(bad)))
+            self.assertEqual(code, job.EXIT_CONFIG)
+
+    def test_replay_file_needs_no_user_agent_and_fixes_clock(self):
+        now = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=3)
+        alerts = self.dir / "alerts.json"
+        alerts.write_text(json.dumps({"updated": iso(now), "features": [tornado_warning(now + timedelta(hours=1))]}))
+        env = self.env(ALERTS_FILE=str(alerts))
+        del env["NWS_USER_AGENT"]
+        code, out = self.run_job(env)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(FakeNWS.user_agents, [], "a replay never calls the API")
+        rows = self.table()
+        self.assertEqual(len(rows), 30)
+        self.assertEqual(rows[0][job.COLUMNS.index("refreshed_at")], now)
+        self.assertIn('data-clock="fixed"', self.board.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

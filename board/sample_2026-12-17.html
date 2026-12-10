@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zone dispatch board: HOLD / GO</title>
+<style>
+:root { --hold:#B00020; --go:#0057A8; --check:#FFC20A; --ink:#111; --muted:#555; --line:#d0d0d0; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: #fff; }
+header { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; padding: 8px 14px; border-bottom: 2px solid var(--ink); }
+header h1 { font-size: 20px; margin: 0; }
+header .meta { font-size: 14px; }
+header .meta b { font-size: 15px; }
+.counts span { display: inline-block; margin-right: 10px; font-weight: 700; }
+.banner { margin: 0; padding: 10px 14px; font-size: 20px; font-weight: 800; color: #fff; background: var(--hold); border-bottom: 4px solid #000; }
+.banner small { display: block; font-size: 15px; font-weight: 600; }
+.banner[hidden] { display: none; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: #f2f2f2; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+td.when { white-space: nowrap; }
+.badge { display: inline-block; min-width: 76px; padding: 3px 8px; border-radius: 4px; font-size: 17px; font-weight: 900;
+         letter-spacing: .06em; text-align: center; border: 2px solid transparent; }
+tr.hold .badge  { background: var(--hold); color: #fff; }
+tr.go .badge    { background: var(--go); color: #fff; }
+tr.check .badge { background: var(--check); color: #000; border: 2px dashed #000; }
+tr.hold td:first-child  { box-shadow: inset 8px 0 0 var(--hold); }
+tr.go td:first-child    { box-shadow: inset 8px 0 0 var(--go); }
+tr.check td:first-child { box-shadow: inset 8px 0 0 var(--check); }
+td:first-child { padding-left: 14px; }
+.note { display: block; margin-top: 2px; padding: 1px 5px; background: #000; color: #fff; font-weight: 700; font-size: 12px; }
+.note:empty { display: none; }
+.zone { font-weight: 700; white-space: nowrap; }
+.list { margin: 0; padding: 0; list-style: none; }
+.list li { white-space: nowrap; }
+.list .d { color: var(--muted); }
+.none { color: var(--muted); }
+.sep td { background: #eee; font-weight: 700; font-size: 12px; text-transform: uppercase; padding: 2px 14px; }
+footer { padding: 6px 14px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body data-refreshed="1797541200000" data-clock="fixed">
+<div id="stale" class="banner" role="alert" hidden>Board out of date: last complete pull at Thu 17 Dec 21:00 UTC (Thu 17 Dec 3:00 PM CST)
+<small id="nogo" hidden>Over 120 minutes old: no zone is GO from this data. GO zones are shown as CHECK.</small></div>
+<header>
+<h1>Zone dispatch board</h1>
+<div class="meta">Refreshed: <b>Thu 17 Dec 21:00 UTC</b> (Thu 17 Dec 3:00 PM CST)</div>
+<div class="meta">Board age: <b id="age">0 min</b></div>
+<div class="meta">NWS data as of: Thu 17 Dec 21:00 UTC</div>
+<div class="meta counts"><span>HOLD 21</span><span id="c-go">GO <span id="n-go">9</span></span><span id="c-check" hidden>CHECK <span id="n-check">0</span></span></div>
+</header>
+<table>
+<thead><tr><th>Decision</th><th>Zone</th><th>Name</th><th>County</th><th>Hold until (UTC)</th><th>Hold until (America/Chicago)</th><th>Hold type</th><th>Triggering alerts</th><th>Caution flags</th></tr></thead>
+<tbody>
+<tr class="sep"><td colspan="9">HOLD: 21 zones, soonest hold end first</td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797542400000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z18</td><td>Arnold</td><td>Jefferson County</td><td class="when">Thu 17 Dec 21:20 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:20 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.9b3c6d0e2f8a17c54e9d0b63a1f72e58c6b304d9.001.1">Tornado Warning <span class=d>until 21:20Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797542400000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z19</td><td>Festus</td><td>Jefferson County</td><td class="when">Thu 17 Dec 21:20 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:20 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.9b3c6d0e2f8a17c54e9d0b63a1f72e58c6b304d9.001.1">Tornado Warning <span class=d>until 21:20Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797542400000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z20</td><td>Hillsboro</td><td>Jefferson County</td><td class="when">Thu 17 Dec 21:20 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:20 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.9b3c6d0e2f8a17c54e9d0b63a1f72e58c6b304d9.001.1">Tornado Warning <span class=d>until 21:20Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543000000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z25</td><td>Edwardsville</td><td>Madison County</td><td class="when">Thu 17 Dec 21:30 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:30 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.1e8f5a39c07d2b64f3a9e8164d5c0b72a8e19f03.001.1">Tornado Warning <span class=d>until 21:30Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543000000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z26</td><td>Granite City</td><td>Madison County</td><td class="when">Thu 17 Dec 21:30 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:30 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.1e8f5a39c07d2b64f3a9e8164d5c0b72a8e19f03.001.1">Tornado Warning <span class=d>until 21:30Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543000000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z27</td><td>Alton</td><td>Madison County</td><td class="when">Thu 17 Dec 21:30 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:30 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.1e8f5a39c07d2b64f3a9e8164d5c0b72a8e19f03.001.1">Tornado Warning <span class=d>until 21:30Z (ends)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543600000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z28</td><td>Belleville</td><td>St. Clair County</td><td class="when">Thu 17 Dec 21:40 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:40 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.3f9a1c7e5b2d48a0c6e19f3b7d2a4c8e1f05b9d3.001.1">Tornado Warning <span class=d>until 21:40Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543600000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z29</td><td>O&#x27;Fallon IL</td><td>St. Clair County</td><td class="when">Thu 17 Dec 21:40 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:40 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.3f9a1c7e5b2d48a0c6e19f3b7d2a4c8e1f05b9d3.001.1">Tornado Warning <span class=d>until 21:40Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z05</td><td>Florissant</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z06</td><td>Hazelwood</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z07</td><td>Chesterfield</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z08</td><td>Kirkwood</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z09</td><td>Webster Groves</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z10</td><td>Clayton</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z11</td><td>Maryland Heights</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="ended, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z12</td><td>Affton</td><td>St. Louis County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>ends</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.d4b7e1029a6f3c58e10b7d24c95a8f360b2e41d7.001.1">Severe Thunderstorm Warning <span class=d>until 21:45Z (ends)</span></li></ul></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="re-check time passed, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z13</td><td>St. Charles City</td><td>St. Charles County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>re-check</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.e7c14a963b0d58f2a96e1c470d3fb8256e7a9c14.001.1">Tornado Warning <span class=d>until 21:15Z (ends)</span></li><li title="urn:oid:2.49.0.1.840.0.a81d4e6f0c3b9275e4f81a6d2b7c90e35d16af48.001.1">Tornado Warning <span class=d>until 21:45Z (re-check)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="re-check time passed, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z14</td><td>O&#x27;Fallon MO</td><td>St. Charles County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>re-check</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.e7c14a963b0d58f2a96e1c470d3fb8256e7a9c14.001.1">Tornado Warning <span class=d>until 21:15Z (ends)</span></li><li title="urn:oid:2.49.0.1.840.0.a81d4e6f0c3b9275e4f81a6d2b7c90e35d16af48.001.1">Tornado Warning <span class=d>until 21:45Z (re-check)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="re-check time passed, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z15</td><td>St. Peters</td><td>St. Charles County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>re-check</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.e7c14a963b0d58f2a96e1c470d3fb8256e7a9c14.001.1">Tornado Warning <span class=d>until 21:15Z (ends)</span></li><li title="urn:oid:2.49.0.1.840.0.a81d4e6f0c3b9275e4f81a6d2b7c90e35d16af48.001.1">Tornado Warning <span class=d>until 21:45Z (re-check)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="re-check time passed, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z16</td><td>Wentzville</td><td>St. Charles County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>re-check</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.e7c14a963b0d58f2a96e1c470d3fb8256e7a9c14.001.1">Tornado Warning <span class=d>until 21:15Z (ends)</span></li><li title="urn:oid:2.49.0.1.840.0.a81d4e6f0c3b9275e4f81a6d2b7c90e35d16af48.001.1">Tornado Warning <span class=d>until 21:45Z (re-check)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="hold" data-decision="HOLD" data-until="1797543900000" data-passed="re-check time passed, confirm on next pull"><td><span class="badge">HOLD</span></td><td class="zone">STL-Z17</td><td>Lake Saint Louis</td><td>St. Charles County</td><td class="when">Thu 17 Dec 21:45 UTC<span class="note"></span></td><td class="when">Thu 17 Dec 3:45 PM CST</td><td>re-check</td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.e7c14a963b0d58f2a96e1c470d3fb8256e7a9c14.001.1">Tornado Warning <span class=d>until 21:15Z (ends)</span></li><li title="urn:oid:2.49.0.1.840.0.a81d4e6f0c3b9275e4f81a6d2b7c90e35d16af48.001.1">Tornado Warning <span class=d>until 21:45Z (re-check)</span></li></ul></td><td><span class="none">none</span></td></tr>
+<tr class="sep"><td colspan="9">GO / CHECK: 9 zones</td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z01</td><td>Downtown Soulard</td><td>St. Louis City</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z02</td><td>South City</td><td>St. Louis City</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z03</td><td>Central West End</td><td>St. Louis City</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z04</td><td>North City</td><td>St. Louis City</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z21</td><td>Washington MO</td><td>Franklin County</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.0d6a2f8b4c9e17a3f50b8d26e1c73a94b2d06f58.001.1">Flood Advisory <span class=d>until 23:15Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z22</td><td>Union</td><td>Franklin County</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.0d6a2f8b4c9e17a3f50b8d26e1c73a94b2d06f58.001.1">Flood Advisory <span class=d>until 23:15Z (ends)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z23</td><td>Troy</td><td>Lincoln County</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><span class="none">none</span></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z24</td><td>Warrenton</td><td>Warren County</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.6c20e9b47f1a3d85b29c0e47a6d3f1589e4b72c0.001.1">Special Weather Statement <span class=d>until 21:30Z (re-check)</span></li></ul></td></tr>
+<tr class="go" data-decision="GO"><td><span class="badge">GO</span></td><td class="zone">STL-Z30</td><td>Waterloo</td><td>Monroe County</td><td class="when">-</td><td class="when">-</td><td><span class="none">-</span></td><td><span class="none">none</span></td><td><ul class="list"><li title="urn:oid:2.49.0.1.840.0.da2c5e9746b1f0a83e9c72d5a0f84b16c7e39d02.001.1">Tornado Watch <span class=d>until 23:30Z (ends)</span></li></ul></td></tr>
+</tbody>
+</table>
+<footer>HOLD = do not dispatch until the hold ends and a fresh pull confirms it. GO = dispatch; read the caution flags.
+CHECK = data over 120 minutes old: confirm before dispatching. Hold type: ends = the alert's end time;
+re-check = only an expiry time, the zone stays HOLD until a fresh pull no longer shows the alert; review = no end time, check by hand.
+Hover an alert for its NWS id. Sample: clock fixed at Thu 17 Dec 21:00 UTC; this page does not update.</footer>
+<script>
+(function () {
+  var b = document.body;
+  if (b.getAttribute('data-clock') === 'fixed') return;
+  var refreshed = Number(b.getAttribute('data-refreshed'));
+  var STALE = 3600000, NOGO = 7200000;
+  function fmtAge(min) { return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min'; }
+  function tick() {
+    var now = Date.now(), ageMs = now - refreshed, min = Math.max(0, Math.floor(ageMs / 60000));
+    var stale = ageMs > STALE, nogo = ageMs > NOGO;
+    document.getElementById('age').textContent = fmtAge(min);
+    document.getElementById('stale').hidden = !stale;
+    document.getElementById('nogo').hidden = !nogo;
+    var rows = document.querySelectorAll('tr[data-decision]');
+    var go = 0, check = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var tr = rows[i], d = tr.getAttribute('data-decision');
+      if (d === 'GO') {
+        tr.className = nogo ? 'check' : 'go';
+        tr.querySelector('.badge').textContent = nogo ? 'CHECK' : 'GO';
+        if (nogo) check++; else go++;
+      } else {
+        var until = tr.getAttribute('data-until');
+        var note = tr.querySelector('.note');
+        note.textContent = (until && now >= Number(until)) ? tr.getAttribute('data-passed') : '';
+      }
+    }
+    document.getElementById('n-go').textContent = go;
+    document.getElementById('n-check').textContent = check;
+    document.getElementById('c-go').hidden = go === 0;
+    document.getElementById('c-check').hidden = check === 0;
+  }
+  tick();
+  setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>

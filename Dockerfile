@@ -12,7 +12,7 @@ WORKDIR /app
 COPY --chmod=0444 requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY --chmod=0444 puller.py decide.py job.py zone_code_lookup.csv ./
+COPY --chmod=0444 puller.py decide.py job.py board.py zone_code_lookup.csv ./
 
 # Run as a non-root user. /data is owned by it, so the job can write DuckDB's
 # .wal file next to the database even when only the two files are mounted

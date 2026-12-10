@@ -2,8 +2,10 @@
 
 One run = a live pull (puller.py's logic) -> HOLD / GO decisions (decide.py's
 logic) -> the table zone_decisions (one row per zone, plus refreshed_at) in a
-DuckDB file. The previous table is replaced in one transaction, and only after
-the new rows are complete; a failed or incomplete pull leaves it untouched.
+DuckDB file -> the dispatch board page (board.py, Stage 4). The previous table
+is replaced in one transaction, and only after the new rows are complete; a
+failed or incomplete pull leaves it untouched. The board is rebuilt after every
+run, also a failed one, so its age and out-of-date banner keep moving.
 
 Settings come from environment variables only:
     NWS_USER_AGENT  required, sent as the User-Agent header,
@@ -12,13 +14,20 @@ Settings come from environment variables only:
     DB_PATH         default /data/zone_decisions.duckdb
     LOOKUP_PATH     default zone_code_lookup.csv next to this file
     NWS_API_URL     default https://api.weather.gov/alerts/active
+    BOARD_PATH      default /data/board/index.html
+    ALERTS_FILE     optional: replay a saved alerts file (snapshot or capture) instead of
+                    the live pull. "Now" and refreshed_at are the file's time, the board's
+                    clock is fixed at it, and NWS_USER_AGENT is not needed. Never set it
+                    for the hourly job.
 
-Exit codes: 0 ok, 1 bad settings or input, 2 pull failed/incomplete, 3 decide or write failed.
+Exit codes: 0 ok, 1 bad settings or input, 2 pull failed/incomplete, 3 decide or write failed,
+4 table written but the board could not be rebuilt.
 Logs go to stdout with UTC timestamps. The contact part of NWS_USER_AGENT is never logged.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -29,6 +38,7 @@ from pathlib import Path
 
 import duckdb
 
+import board
 import decide
 import puller
 
@@ -38,11 +48,12 @@ DEFAULTS = {
     "DB_PATH": "/data/zone_decisions.duckdb",
     "LOOKUP_PATH": str(APP_DIR / "zone_code_lookup.csv"),
     "NWS_API_URL": puller.API_URL,
+    "BOARD_PATH": "/data/board/index.html",
 }
 TABLE = "zone_decisions"
 EXPECTED_ZONES = decide.EXPECTED_ZONES
 
-EXIT_OK, EXIT_CONFIG, EXIT_PULL, EXIT_WRITE = 0, 1, 2, 3
+EXIT_OK, EXIT_CONFIG, EXIT_PULL, EXIT_WRITE, EXIT_BOARD = 0, 1, 2, 3, 4
 
 TABLE_DDL = f"""
 CREATE TABLE {TABLE} (
@@ -121,13 +132,16 @@ def env_value(env: dict[str, str], key: str) -> str:
 
 def load_settings(env: dict[str, str]) -> dict[str, str]:
     ua = env_value(env, "NWS_USER_AGENT")
-    if not ua:
+    alerts_file = env_value(env, "ALERTS_FILE")
+    if not ua and not alerts_file:
         raise ConfigError('NWS_USER_AGENT is not set; e.g. NWS_USER_AGENT="(last-mile-data-eng, team-mailbox@example.com)"')
-    settings = {"NWS_USER_AGENT": ua}
+    settings = {"NWS_USER_AGENT": ua, "ALERTS_FILE": alerts_file}
     for key, default in DEFAULTS.items():
         settings[key] = env_value(env, key) or default
     if Path(settings["DB_PATH"]).resolve() == Path(settings["ROSTER_PATH"]).resolve():
         raise ConfigError("DB_PATH must not be the roster file")
+    if Path(settings["BOARD_PATH"]).resolve() in (Path(settings["DB_PATH"]).resolve(), Path(settings["ROSTER_PATH"]).resolve()):
+        raise ConfigError("BOARD_PATH must not be the DuckDB file or the roster")
     return settings
 
 
@@ -179,11 +193,41 @@ def replace_table(db_path: Path, rows: list[tuple], expected: int) -> None:
         con.close()
 
 
+def rebuild_board(db_path: Path, board_path: Path, now: datetime | None = None) -> bool:
+    """Rebuild the dispatch board from the table as it now is. Returns False on failure."""
+    try:
+        b = board.build(db_path, board_path, now)
+    except (board.BoardError, OSError, duckdb.Error) as exc:
+        log.error("BOARD NOT REBUILT (%s): %s: %s", board_path, type(exc).__name__, exc)
+        return False
+    shown = [z.shown for z in b.zones]
+    log.info("board %s rebuilt: HOLD=%d GO=%d CHECK=%d refreshed_at=%s age=%s%s",
+             board_path, shown.count("HOLD"), shown.count("GO"), shown.count("CHECK"),
+             puller.fmt(b.refreshed_at), board.fmt_age(b.age), " OUT OF DATE" if b.stale else "")
+    return True
+
+
 def run(settings: dict[str, str]) -> int:
+    """One job run, then the board: rebuilt after a successful write, and after a failed
+    pull/write too (from the unchanged table), so the board's age keeps moving."""
+    code = pull_decide_write(settings)
+    db_path, board_path = Path(settings["DB_PATH"]), Path(settings["BOARD_PATH"])
+    if code == EXIT_OK:
+        # A replay fixes the board's clock at the file's time; a live run uses the real clock.
+        fixed = settings.get("_replay_now")
+        return EXIT_OK if rebuild_board(db_path, board_path, fixed) else EXIT_BOARD
+    if code in (EXIT_PULL, EXIT_WRITE) and db_path.is_file() and not settings.get("ALERTS_FILE"):
+        log.info("rebuilding the board from the previous table")
+        rebuild_board(db_path, board_path)
+    return code
+
+
+def pull_decide_write(settings: dict[str, str]) -> int:
     ua = settings["NWS_USER_AGENT"]
     roster, lookup, db_path = Path(settings["ROSTER_PATH"]), Path(settings["LOOKUP_PATH"]), Path(settings["DB_PATH"])
-    log.info("start: roster=%s lookup=%s db=%s api=%s user_agent=%s",
-             roster, lookup, db_path, settings["NWS_API_URL"], redact_user_agent(ua))
+    alerts_file = settings.get("ALERTS_FILE") or ""
+    source = f"REPLAY of {alerts_file}" if alerts_file else f"api={settings['NWS_API_URL']} user_agent={redact_user_agent(ua)}"
+    log.info("start: roster=%s lookup=%s db=%s board=%s %s", roster, lookup, db_path, settings["BOARD_PATH"], source)
 
     for p in (roster, lookup):
         if not p.is_file():
@@ -200,18 +244,31 @@ def run(settings: dict[str, str]) -> int:
     codes = puller.query_codes(zones)
     log.info("%d zones; querying %d codes", len(zones), len(codes))
 
-    # 1. Live pull. Any timeout, HTTP error, cut-off body or missing page fails the whole pull.
-    try:
-        features, fetched_at = puller.fetch_live(codes, None, user_agent_header=ua, api_url=settings["NWS_API_URL"])
-    except puller.PullFailed as exc:
-        log.error("PULL FAILED, table %s left unchanged: %s", TABLE, exc)
-        return EXIT_PULL
-    log.info("pulled %d features; fetched_at=%s", len(features), puller.fmt(fetched_at))
+    # 1. Live pull (or a replay). Any timeout, HTTP error, cut-off body or missing page fails the whole pull.
+    if alerts_file:
+        try:
+            data = json.loads(Path(alerts_file).read_text(encoding="utf-8"))
+            replay_now, features = decide.load_alerts_file(data)
+        except (OSError, ValueError, SystemExit) as exc:
+            log.error("cannot read ALERTS_FILE %s: %s", alerts_file, exc)
+            return EXIT_CONFIG
+        fetched_at = replay_now.replace(tzinfo=timezone.utc)
+        settings["_replay_now"] = fetched_at
+        alerts_input = data
+        log.info("replayed %d features; now=%s", len(features), puller.fmt(fetched_at))
+    else:
+        try:
+            features, fetched_at = puller.fetch_live(codes, None, user_agent_header=ua, api_url=settings["NWS_API_URL"])
+        except puller.PullFailed as exc:
+            log.error("PULL FAILED, table %s left unchanged: %s", TABLE, exc)
+            return EXIT_PULL
+        alerts_input = {"updated": puller.fmt(fetched_at), "features": features}
+        log.info("pulled %d features; fetched_at=%s", len(features), puller.fmt(fetched_at))
 
     # 2. Decide, and 3. replace the table.
     try:
-        res = decide.run(roster, lookup, {"updated": puller.fmt(fetched_at), "features": features})
-        refreshed_at = datetime.now(timezone.utc).replace(microsecond=0)
+        res = decide.run(roster, lookup, alerts_input)
+        refreshed_at = fetched_at if alerts_file else datetime.now(timezone.utc).replace(microsecond=0)
         rows = build_rows(res.decisions, refreshed_at, EXPECTED_ZONES)
         replace_table(db_path, rows, EXPECTED_ZONES)
     except (WriteFailed, duckdb.Error, OSError, ValueError, SystemExit) as exc:

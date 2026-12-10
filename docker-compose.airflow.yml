@@ -21,6 +21,7 @@ services:
       # must be paths on the Docker host (here the Codespace's /workspaces/...).
       NWS_ROSTER_HOST_PATH: ${NWS_ROSTER_HOST_PATH:-${PWD}/data/amazon_stl_delivery_zones.csv}
       NWS_DUCKDB_HOST_PATH: ${NWS_DUCKDB_HOST_PATH:-${PWD}/data/zone_decisions.duckdb}
+      NWS_BOARD_HOST_DIR: ${NWS_BOARD_HOST_DIR:-${PWD}/board}
     group_add:
       - "${DOCKER_GID:?set DOCKER_GID=$(stat -c %g /var/run/docker.sock)}"
     volumes:

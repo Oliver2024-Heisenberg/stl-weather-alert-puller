@@ -26,6 +26,7 @@ TEST_ENV = {
     "NWS_USER_AGENT": "(last-mile-data-eng, dag-test@example.invalid)",
     "NWS_ROSTER_HOST_PATH": "/host/data/amazon_stl_delivery_zones.csv",
     "NWS_DUCKDB_HOST_PATH": "/host/data/zone_decisions.duckdb",
+    "NWS_BOARD_HOST_DIR": "/host/board",
 }
 
 
@@ -87,12 +88,14 @@ class DagTest(unittest.TestCase):
 
     def test_mounts_from_env(self):
         mounts = {m["Target"]: m for m in self.task.mounts}
-        self.assertEqual(set(mounts), {"/data/amazon_stl_delivery_zones.csv", "/data/zone_decisions.duckdb"})
+        self.assertEqual(set(mounts), {"/data/amazon_stl_delivery_zones.csv", "/data/zone_decisions.duckdb", "/data/board"})
         roster, db = mounts["/data/amazon_stl_delivery_zones.csv"], mounts["/data/zone_decisions.duckdb"]
         self.assertEqual(roster["Source"], TEST_ENV["NWS_ROSTER_HOST_PATH"])
         self.assertTrue(roster["ReadOnly"])
         self.assertEqual(db["Source"], TEST_ENV["NWS_DUCKDB_HOST_PATH"])
         self.assertFalse(db["ReadOnly"])
+        self.assertEqual(mounts["/data/board"]["Source"], TEST_ENV["NWS_BOARD_HOST_DIR"])
+        self.assertFalse(mounts["/data/board"]["ReadOnly"])
         self.assertTrue(all(m["Type"] == "bind" for m in mounts.values()))
 
     def test_user_agent_from_env_and_private(self):
