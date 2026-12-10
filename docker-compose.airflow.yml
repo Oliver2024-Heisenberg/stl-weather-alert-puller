@@ -1,0 +1,36 @@
+# Local Airflow for the hourly DAG (Codespace / dev only).
+#   DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose -f docker-compose.airflow.yml up -d
+# The admin password is generated inside the container; print it with
+#   docker compose -f docker-compose.airflow.yml exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated
+# Airflow's state (metadata DB, logs, generated password) lives in the container and is
+# gone after `down`. Nothing secret is written here: NWS_USER_AGENT comes from .env (gitignored).
+name: nws-airflow
+
+services:
+  airflow:
+    image: apache/airflow:3.4.0-python3.12
+    command: standalone
+    env_file:
+      - path: .env            # NWS_USER_AGENT
+        required: true
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: "utc"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      # Host paths for DockerOperator's mounts. The Docker daemon resolves them, so they
+      # must be paths on the Docker host (here the Codespace's /workspaces/...).
+      NWS_ROSTER_HOST_PATH: ${NWS_ROSTER_HOST_PATH:-${PWD}/data/amazon_stl_delivery_zones.csv}
+      NWS_DUCKDB_HOST_PATH: ${NWS_DUCKDB_HOST_PATH:-${PWD}/data/zone_decisions.duckdb}
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID=$(stat -c %g /var/run/docker.sock)}"
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./tests:/opt/airflow/tests:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 15s
+      retries: 20
+      start_period: 30s

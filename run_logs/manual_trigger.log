@@ -1,0 +1,13 @@
+[2026-12-10T10:27:12.667073Z] {task} INFO - ::group::Pre Execute
+[2026-12-10T10:27:12.684918Z] {airflow.dag_processing.bundles.manager.DagBundlesManager} INFO - DAG bundles loaded: dags-folder
+[2026-12-10T10:27:12.686366Z] {airflow.dag_processing.dagbag.BundleDagBag} INFO - Filling up the DagBag from /opt/airflow/dags/nws_tornado_hold_go_hourly.py
+[2026-12-10T10:27:12.841427Z] {task} INFO - Worker startup parse complete
+[2026-12-10T10:27:12.865736Z] {task} INFO - ::endgroup::
+[2026-12-10T10:27:12.909419Z] {airflow.task.operators.airflow.providers.docker.operators.docker.DockerOperator} INFO - Starting docker container from image last-mile/nws-tornado-hold-go
+[2026-12-10T10:27:13.782298Z] {airflow.task.operators.airflow.providers.docker.operators.docker.DockerOperator} INFO - 2026-12-10T10:27:13Z INFO job start: roster=/data/amazon_stl_delivery_zones.csv lookup=/app/zone_code_lookup.csv db=/data/zone_decisions.duckdb api=https://api.weather.gov/alerts/active user_agent=(last-mile-data-eng, <contact hidden>)
+[2026-12-10T10:27:13.782835Z] {airflow.task.operators.airflow.providers.docker.operators.docker.DockerOperator} INFO - 2026-12-10T10:27:13Z INFO job 30 zones; querying 20 codes
+[2026-12-10T10:27:13.975815Z] {airflow.task.operators.airflow.providers.docker.operators.docker.DockerOperator} INFO - 2026-12-10T10:27:13Z INFO job pulled 0 features; fetched_at=2026-12-10T10:27:13Z
+[2026-12-10T10:27:14.180856Z] {airflow.task.operators.airflow.providers.docker.operators.docker.DockerOperator} INFO - 2026-12-10T10:27:14Z INFO job wrote 30 rows to zone_decisions.duckdb.zone_decisions: HOLD=0 GO=30 as_of=2026-12-10T10:27:13Z refreshed_at=2026-12-10T10:27:14Z
+[2026-12-10T10:27:14.424897Z] {task} INFO - ::group::Post Execute
+[2026-12-10T10:27:14.425140Z] {task} INFO - Pushing xcom
+[2026-12-10T10:27:14.473772Z] {task} INFO - ::endgroup::

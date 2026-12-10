@@ -86,6 +86,35 @@ Settings are environment variables only:
 - **Logs:** stdout, with UTC times. The container runs as uid 10001, so `data/` must be writable by it (or add `--user "$(id -u):$(id -g)"`).
 - `puller.py` still reads `NWS_CONTACT` / `--contact`.
 
+## Hourly schedule
+
+The DAG `dags/nws_tornado_hold_go_hourly.py` runs the image every hour on the hour (UTC) with Airflow's DockerOperator: retries 2 (5 minutes apart), 20-minute timeout, one run at a time, no catch-up. It mounts only two files: the roster (read-only) at `/data/amazon_stl_delivery_zones.csv` and the DuckDB file at `/data/zone_decisions.duckdb`. Their host paths come from `NWS_ROSTER_HOST_PATH` and `NWS_DUCKDB_HOST_PATH`, and `NWS_USER_AGENT` comes from the Airflow environment as a private variable, so the UI never shows it. The DuckDB file must already exist: run the image once by hand first (see above).
+
+Run Airflow locally (Codespace; Airflow 3.4 standalone, Docker socket mounted, `NWS_USER_AGENT` read from `.env`):
+
+```bash
+docker build -t last-mile/nws-tornado-hold-go .
+export DOCKER_GID=$(stat -c %g /var/run/docker.sock)     # lets Airflow use the Docker socket
+docker compose -f docker-compose.airflow.yml up -d       # UI on port 8080
+
+# Admin login (generated; shown only in your terminal, never committed)
+docker compose -f docker-compose.airflow.yml exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated
+
+# DAG tests (need Airflow, so they run in the container; they skip in .venv)
+docker compose -f docker-compose.airflow.yml exec airflow python -m unittest discover -s /opt/airflow/tests -p test_dag.py -v
+
+# Start the schedule and trigger once by hand
+docker compose -f docker-compose.airflow.yml exec airflow airflow dags unpause nws_tornado_hold_go_hourly
+docker compose -f docker-compose.airflow.yml exec airflow airflow dags trigger nws_tornado_hold_go_hourly
+docker compose -f docker-compose.airflow.yml exec airflow airflow dags list-runs nws_tornado_hold_go_hourly
+
+docker compose -f docker-compose.airflow.yml down        # stop; Airflow's state is discarded
+```
+
+- Unpausing also starts one scheduled run for the latest full hour; earlier hours are not caught up.
+- **Task log:** in the UI (DAG -> run -> `pull_decide_write` -> Logs), or in the container under `/opt/airflow/logs/dag_id=nws_tornado_hold_go_hourly/run_id=<run>/task_id=pull_decide_write/attempt=<n>.log` (JSON lines). The job's stdout appears there line by line.
+- [`run_logs/manual_trigger.log`](run_logs/manual_trigger.log) is the log of the first manual trigger, converted to plain text.
+
 ## Board freshness
 
 Dispatchers see an out-of-date warning as soon as `refreshed_at` is more than 60 minutes old (one missed hourly pull). After two missed pulls (over 120 minutes), no zone is treated as GO from that data.

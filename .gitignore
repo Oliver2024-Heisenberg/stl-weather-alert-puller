@@ -229,3 +229,7 @@ data/
 .env
 *.duckdb
 *.duckdb.wal
+
+# Stage 3: the saved Airflow task log is committed on purpose
+!run_logs/
+!run_logs/manual_trigger.log

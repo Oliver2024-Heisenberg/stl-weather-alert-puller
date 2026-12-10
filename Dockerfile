@@ -14,10 +14,12 @@ RUN pip install -r requirements.txt
 
 COPY --chmod=0444 puller.py decide.py job.py zone_code_lookup.csv ./
 
-# Run as a non-root user. The mounted /data folder must be writable by this uid
+# Run as a non-root user. /data is owned by it, so the job can write DuckDB's
+# .wal file next to the database even when only the two files are mounted
+# (the Airflow DAG mounts the roster read-only and zone_decisions.duckdb).
+# When the whole data/ folder is mounted instead, it must be writable by uid 10001
 # (or run with --user "$(id -u):$(id -g)").
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin job
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin job \
+    && mkdir /data && chown 10001:10001 /data
 USER 10001
-
-VOLUME ["/data"]
 ENTRYPOINT ["python", "/app/job.py"]

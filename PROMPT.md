@@ -87,6 +87,24 @@ Stage 3, part 1: pack the job into a Docker image. We're in a GitHub Codespace (
 7. Build the image, run it twice with data/ mounted at /data (roster read-only) and check zone_decisions has 30 rows both times. Then run it with an unreachable API URL and check the exit code is non-zero and the table and refreshed_at are unchanged. Add tests where possible. Add this prompt to PROMPT.md under "Stage 3: Docker image". Show me the results, then commit and push to main.
 ```
 
+## Stage 3: Airflow schedule
+
+- **Reads:** the image `last-mile/nws-tornado-hold-go` (Stage 3: Docker image), `.env` (`NWS_USER_AGENT`)
+- **Writes:** `dags/nws_tornado_hold_go_hourly.py`, `docker-compose.airflow.yml`, `tests/test_dag.py`, `run_logs/manual_trigger.log`, the "Hourly schedule" section in `README.md`
+- **How to re-run:** paste the prompt below into Claude Code in this repo, after the Docker image prompt. Then check the result with the commands in the README's "Hourly schedule" section. The expected result is a successful manual run and 30 rows in `zone_decisions` with a fresh `refreshed_at`. Re-running the prompt overwrites `run_logs/manual_trigger.log`, and commits and pushes to main.
+
+```text
+Stage 3, part 2: schedule the job hourly in Airflow, following the platform conventions exactly.
+
+1. Create dags/nws_tornado_hold_go_hourly.py using DockerOperator from apache-airflow-providers-docker:
+   dag_id "nws_tornado_hold_go_hourly"; schedule "0 * * * *" (UTC) with a fixed UTC start_date; catchup=False; max_active_runs=1; retries=2; retry_delay 5 minutes; execution_timeout 20 minutes; owner "last-mile-data-eng"; tags ["last_mile", "severe_weather"].
+   Image last-mile/nws-tornado-hold-go. Mount the roster read-only at /data/amazon_stl_delivery_zones.csv and the DuckDB file at /data/zone_decisions.duckdb (host paths from env vars, not hard-coded). Pass NWS_USER_AGENT from the Airflow environment, never written in the DAG. Logs go to stdout so they show in the task log.
+2. Run Airflow locally here in the Codespace with a small docker-compose file (airflow standalone is fine), with the Docker socket mounted so DockerOperator can start the container. Read NWS_USER_AGENT from .env. Don't commit any passwords; print the admin login only in the terminal.
+3. Add tests/test_dag.py that loads the DAG with DagBag, asserts no import errors, and asserts every setting in step 1.
+4. Trigger the DAG once by hand, wait for success, then save the task log to run_logs/manual_trigger.log (check it does not contain my email). Confirm zone_decisions has 30 rows with a fresh refreshed_at, trigger once more and confirm still 30 rows.
+5. Add a "Hourly schedule" section to README (how to start Airflow, trigger, and where the log is) and add this prompt to PROMPT.md under "Stage 3: Airflow schedule". Commit and push to main: the Dockerfile, the DAG, the tests and run_logs/manual_trigger.log must be in the repo.
+```
+
 ## Appendix: prompt that created zone_code_lookup.csv
 
 > **Warning:** re-running this prompt rewrites section 4 of `NWS_API_NOTES.md` (and commits and pushes to main).
