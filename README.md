@@ -13,3 +13,7 @@ python -m venv .venv
 ```powershell
 .venv\Scripts\python.exe puller.py
 ```
+
+## Docs
+
+- [NWS API notes](NWS_API_NOTES.md): endpoint, headers, pagination, area codes, fields, time rules, retry rule, and open questions.
