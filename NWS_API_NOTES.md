@@ -87,11 +87,22 @@ For a point lookup, the `public` zone in the response is the forecast zone. The 
 
 **County UGC codes and SAME codes agree across the roster, the capture and the live API**, for all 10 counties. SAME is always `"0" + county_fips`. These are the codes we can rely on now.
 
-### OPEN QUESTION for Joe: forecast-zone codes
+### DECISION (Joe): match on county UGC, SAME and the lookup's forecast-zone code
 
-`zone_roster.csv` is **unchanged on purpose** until Joe confirms. The roster and the capture both disagree with the live API.
+Forecast-zone codes **can't be only a cross-check**. Watches and advisories carry **only** `Z` codes in `geocode.UGC`; in the capture, that's the Tornado Watch, both Wind Advisories and the Special Weather Statement. So the puller matches an alert to a roster zone when **any** of these hit:
 
-**Question for Joe:** Should `nws_ugc_forecast_zone` in the roster be changed to the "API forecast zone" column below? If not, where did the current codes (and the capture's ILZ059/064/065) come from?
+1. `geocode.UGC` contains the zone's **county UGC** (e.g. `ILC119`)
+2. `geocode.SAME` contains the zone's **SAME code** (e.g. `017119`)
+3. `geocode.UGC` contains the zone's **forecast-zone code from [`zone_code_lookup.csv`](zone_code_lookup.csv)** (e.g. `ILZ059`)
+
+`zone_code_lookup.csv` (repo root, one row per roster zone, 30 rows) holds the codes the **capture** actually uses:
+
+- **How it was built:** for each zone-based alert in the capture, `geocode.SAME[i]` was paired with `geocode.UGC[i]`. Each pairing was checked against the `i`-th `areaDesc` name and against every other alert, and none conflicted.
+- **Result:** Madison IL → `ILZ059`, St. Clair IL → `ILZ064`, Monroe IL → `ILZ065`. These differ from the roster's ILZ099/100/101. All Missouri codes from the capture match the roster.
+- **Lincoln (`MOZ041`) and Warren (`MOZ062`)** aren't in the capture, so they keep the roster value with `source = "roster, unverified"`.
+- `zone_roster.csv` is **unchanged**.
+
+**Known risk, still open:** the live API (table below) assigns the capture's zone codes to *other* counties. For example, `ILZ059` is Macoupin, `ILZ064` is Bond, `ILZ065` is Fayette, and `MOZ066` is Vernon (SGF office). Against live data, rule 3 can therefore **wrongly flag** a roster zone when a neighbouring county has an alert: a Macoupin advisory would mark Madison zones. Missed alerts are less likely, because live zone-coded alerts still carry the right `SAME` (rule 2). In one live test on 2026-12-10, a `zone=` query on a county code (`IDC009`) also returned an alert coded only with that county's forecast zone (`IDZ004`), so querying with county codes should still *fetch* them. That's one sample, not a guarantee. **Question for Joe:** Should the lookup move to the live-API codes once the puller runs against live data instead of the capture?
 
 Every roster centroid was checked live on 2026-12-10 with `/zones?point=lat,lon&type=forecast,county` (all zones effective 2026-04-16, office LSX):
 
@@ -112,10 +123,10 @@ The name in parentheses is the county that the wrong code actually belongs to, p
 
 - **County UGC and SAME codes agree everywhere.** In the roster, capture and API, SAME = `0` + `county_fips`.
 - **All 10 roster forecast-zone codes are wrong**, and each points to a real zone for a *different* county. The IL codes are off by one (Madison has Jersey's code, and so on). If the puller filtered on the roster's `Z` codes, it would **miss Monroe's zone alerts completely** (ILZ102 isn't in the roster) and send other counties' alerts to the wrong delivery zones.
-- **The capture's IL zone codes (ILZ059/064/065) match neither the roster nor the API.** Its SAME codes (017119/017163/017133) say Madison/St. Clair/Monroe, but the API says those UGCs are Macoupin/Bond/Fayette. Its MO zone codes match the roster, not the API. Treat the capture's `Z` codes as unreliable. Its `SAME` codes are consistent.
+- **The capture's IL zone codes (ILZ059/064/065) match neither the roster nor the API.** Its SAME codes (017119/017163/017133) say Madison/St. Clair/Monroe, but the API says those UGCs are Macoupin/Bond/Fayette. Its MO zone codes match the roster, not the API. The capture's `SAME` codes are consistent. Per Joe's decision above, the capture's `Z` codes are still what the lookup uses.
 - **Another capture issue:** the Tornado Warning *Update* on page 1 has `areaDesc: "St. Clair, IL; Monroe, IL"`, but its `UGC`/`SAME` list only St. Clair (ILC163/017163). A UGC-only match would leave out Monroe (Waterloo).
 
-**Suggestion, pending Joe's answer:** Until the zone codes are settled, match alerts to roster rows on county UGC and `SAME`, which agree everywhere, and treat `Z` codes as unconfirmed. After that, query with county `C` codes plus the confirmed `Z` codes. Consider a startup check that resolves each roster centroid through `/zones?point=` and warns about mismatches, because zone numbers can change (all current definitions date from 2026-04-16).
+**Querying:** send both county `C` codes and the lookup's `Z` codes in `zone=`. Consider a startup check that resolves each roster centroid through `/zones?point=` and warns about mismatches, because zone numbers can change (all current definitions date from 2026-04-16).
 
 ## 5. Fields we use
 
@@ -123,7 +134,7 @@ Per alert, `features[i]`:
 
 | Field | Notes |
 |---|---|
-| `properties.geocode.UGC` | List of county (`..C###`) or zone (`..Z###`) codes. This is the main match key. `geocode.SAME` (6 digits) is the fallback (see §4). |
+| `properties.geocode.UGC` | List of county (`..C###`) or zone (`..Z###`) codes. Matched against the county UGC and the lookup's forecast-zone code. `geocode.SAME` (6 digits) is matched too (see §4). |
 | `properties.messageType` | `Alert` / `Update` / `Cancel`. The payload uses capitalized values, but the `message_type` query filter takes lowercase. An Update or Cancel points to earlier messages through `properties.references`. |
 | `properties.event` | e.g. `Tornado Warning`, `Wind Advisory` |
 | `properties.severity` | `Extreme` / `Severe` / `Moderate` / `Minor` / `Unknown` |

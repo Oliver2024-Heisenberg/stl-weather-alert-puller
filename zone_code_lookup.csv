@@ -1,0 +1,31 @@
+zone_id,county_name,county_ugc,same_code,forecast_zone_ugc,roster_forecast_zone,source
+STL-Z01,St. Louis City,MOC510,029510,MOZ065,MOZ065,capture
+STL-Z02,St. Louis City,MOC510,029510,MOZ065,MOZ065,capture
+STL-Z03,St. Louis City,MOC510,029510,MOZ065,MOZ065,capture
+STL-Z04,St. Louis City,MOC510,029510,MOZ065,MOZ065,capture
+STL-Z05,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z06,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z07,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z08,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z09,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z10,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z11,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z12,St. Louis County,MOC189,029189,MOZ064,MOZ064,capture
+STL-Z13,St. Charles County,MOC183,029183,MOZ063,MOZ063,capture
+STL-Z14,St. Charles County,MOC183,029183,MOZ063,MOZ063,capture
+STL-Z15,St. Charles County,MOC183,029183,MOZ063,MOZ063,capture
+STL-Z16,St. Charles County,MOC183,029183,MOZ063,MOZ063,capture
+STL-Z17,St. Charles County,MOC183,029183,MOZ063,MOZ063,capture
+STL-Z18,Jefferson County,MOC099,029099,MOZ066,MOZ066,capture
+STL-Z19,Jefferson County,MOC099,029099,MOZ066,MOZ066,capture
+STL-Z20,Jefferson County,MOC099,029099,MOZ066,MOZ066,capture
+STL-Z21,Franklin County,MOC071,029071,MOZ061,MOZ061,capture
+STL-Z22,Franklin County,MOC071,029071,MOZ061,MOZ061,capture
+STL-Z23,Lincoln County,MOC113,029113,MOZ041,MOZ041,"roster, unverified"
+STL-Z24,Warren County,MOC219,029219,MOZ062,MOZ062,"roster, unverified"
+STL-Z25,Madison County,ILC119,017119,ILZ059,ILZ099,capture
+STL-Z26,Madison County,ILC119,017119,ILZ059,ILZ099,capture
+STL-Z27,Madison County,ILC119,017119,ILZ059,ILZ099,capture
+STL-Z28,St. Clair County,ILC163,017163,ILZ064,ILZ100,capture
+STL-Z29,St. Clair County,ILC163,017163,ILZ064,ILZ100,capture
+STL-Z30,Monroe County,ILC133,017133,ILZ065,ILZ101,capture
